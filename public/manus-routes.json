@@ -1,0 +1,12 @@
+{
+  "routes": [
+    {
+      "path": "/",
+      "title": "AI-Agent Coding Studio"
+    },
+    {
+      "path": "/404",
+      "title": "Page not found"
+    }
+  ]
+}
