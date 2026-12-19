@@ -10,15 +10,16 @@ export class CodingProviderError extends Error {
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
-type ProviderCode = "openrouter" | "gemini" | "groq" | "cerebras" | "manus";
+type ProviderCode = "gonka" | "openrouter" | "gemini" | "groq" | "cerebras" | "manus";
 type ExternalProviderCode = Exclude<ProviderCode, "manus">;
 type ProviderConfig =
-  | { code: ExternalProviderCode; url: string; apiKey: string; model: string }
+  | { code: ExternalProviderCode; url: string; apiKey: string; model?: string }
   | { code: "manus"; url: string; apiKey: string };
 
 // Provider defaults stay server-side. Free-tier availability and quotas vary by account
 // and region; this does not imply unlimited free service.
 const PROVIDER_DEFAULT_MODELS: Record<ExternalProviderCode, string> = {
+  gonka: "deepseek-ai/DeepSeek-V4-Flash-0731",
   openrouter: "openrouter/free",
   gemini: "gemini-2.0-flash",
   groq: "llama-3.3-70b-versatile",
@@ -26,6 +27,7 @@ const PROVIDER_DEFAULT_MODELS: Record<ExternalProviderCode, string> = {
 };
 
 const EXTERNAL_PROVIDERS: Array<{ code: Exclude<ProviderCode, "manus">; url: string; keyEnv: string }> = [
+  { code: "gonka", url: "https://proxy.gonkabroker.com/v1/chat/completions", keyEnv: "GONKA_API_KEY" },
   { code: "openrouter", url: "https://openrouter.ai/api/v1/chat/completions", keyEnv: "OPENROUTER_API_KEY" },
   { code: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", keyEnv: "GEMINI_API_KEY" },
   { code: "groq", url: "https://api.groq.com/openai/v1/chat/completions", keyEnv: "GROQ_API_KEY" },
@@ -35,7 +37,8 @@ const EXTERNAL_PROVIDERS: Array<{ code: Exclude<ProviderCode, "manus">; url: str
 function configuredProviders(): ProviderConfig[] {
   const external: ProviderConfig[] = EXTERNAL_PROVIDERS.flatMap(provider => {
     const apiKey = process.env[provider.keyEnv]?.trim() ?? "";
-    return apiKey ? [{ code: provider.code, url: provider.url, apiKey, model: PROVIDER_DEFAULT_MODELS[provider.code] }] : [];
+    const model = PROVIDER_DEFAULT_MODELS[provider.code];
+    return apiKey ? [{ code: provider.code, url: provider.url, apiKey, ...(model ? { model } : {}) }] : [];
   });
 
   const manusUrl = ENV.forgeApiUrl.trim().replace(/\/$/, "");
@@ -55,7 +58,7 @@ function classifyStatus(status: number): CodingProviderError["code"] {
 
 function safeMessage(code: CodingProviderError["code"]): string {
   switch (code) {
-    case "auth": return "The coding provider rejected authentication.";
+    case "auth": return "The coding provider credentials were rejected or disabled.";
     case "quota": return "The coding provider quota is unavailable.";
     case "timeout": return "The coding provider timed out.";
     case "transient": return "The coding provider is temporarily unavailable.";
@@ -76,7 +79,8 @@ async function invokeProvider(provider: ProviderConfig, messages: Message[], fet
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${provider.apiKey}` },
       body: JSON.stringify({
-        ...(provider.code === "manus" ? {} : { model: provider.model }),
+        ...(provider.code === "manus" || !provider.model ? {} : { model: provider.model }),
+        ...(provider.code === "gonka" ? { reasoning_effort: "none" } : {}),
         messages: messages.map(message => ({ role: message.role, content: message.content })),
       }),
       signal: controller.signal,

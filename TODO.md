@@ -34,5 +34,11 @@
 
 - [x] The route manifest lists every user-facing route and excludes API/system routes.
 - [x] The production build and type checks pass.
-- [ ] A checkpoint is saved to the project’s canonical repository.
+- [x] The coding proxy route, chat attachments, and workspace control fixes are included in the next canonical checkpoint.
+- [x] A checkpoint is saved to the project’s canonical repository.
 - [ ] Public publishing happens only after the user confirms the exact visibility and deployment action.
+
+## External setup boundaries
+
+- Google/Gmail and Apple ID sign-in routes are implemented, but each provider remains disabled until its protected OAuth credentials are supplied and its callback is tested.
+- The Run button preserves explicit approval and reports the current execution connection state. A real isolated code-execution worker still requires a separate runtime choice; the current managed database is not used as an execution sandbox.

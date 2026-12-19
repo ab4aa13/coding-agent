@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkCodingPolicy } from "./codingPolicy";
 import { invokeAutomaticCodingLLM } from "./codingProvider";
 
@@ -10,6 +10,18 @@ describe("coding policy", () => {
 });
 
 describe("automatic coding provider", () => {
+  beforeEach(() => vi.stubEnv("GONKA_API_KEY", ""));
+
+  it("uses the configured Gonkabroker route with a server-side model identifier", async () => {
+    vi.stubEnv("GONKA_API_KEY", "gonka-secret");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: "done" } }] }), { status: 200 }));
+    await expect(invokeAutomaticCodingLLM([{ role: "user", content: "Fix this code" }], fetchMock)).resolves.toBe("done");
+    expect(fetchMock).toHaveBeenCalledWith("https://proxy.gonkabroker.com/v1/chat/completions", expect.objectContaining({ headers: expect.objectContaining({ authorization: "Bearer gonka-secret" }) }));
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.model).toBe("deepseek-ai/DeepSeek-V4-Flash-0731");
+    expect(body.reasoning_effort).toBe("none");
+  });
+
   it("uses the Manus endpoint and omits model", async () => {
     vi.stubEnv("MANUS_API_URL", "https://api.example/");
     vi.stubEnv("MANUS_API_KEY", "secret-test-key");
